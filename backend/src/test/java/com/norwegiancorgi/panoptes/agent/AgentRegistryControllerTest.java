@@ -4,8 +4,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.norwegiancorgi.panoptes.agent.exception.AgentAlreadyExistsException;
+import com.norwegiancorgi.panoptes.agent.exception.AgentExecutionException;
 import com.norwegiancorgi.panoptes.agent.exception.AgentNotFoundException;
 import com.norwegiancorgi.panoptes.agent.exception.InvalidAgentConfigException;
+import com.norwegiancorgi.panoptes.agent.exception.InvalidAgentInputException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -38,6 +40,9 @@ class AgentRegistryControllerTest {
 
     @MockBean
     private AgentRegistryService service;
+
+    @MockBean
+    private AgentExecutor executor;
 
     @Test
     void create_returns201_whenValid() throws Exception {
@@ -146,6 +151,51 @@ class AgentRegistryControllerTest {
         doThrow(new AgentNotFoundException("missing")).when(service).delete("missing");
 
         mockMvc.perform(delete("/api/agents/missing"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void trigger_returnsAgentOutput() throws Exception {
+        JsonNode output = mapper.readTree("{\"message\":\"hi, world\"}");
+        when(executor.execute(eq("id1"), any())).thenReturn(output);
+
+        mockMvc.perform(post("/api/agents/id1/trigger")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"world\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("hi, world"));
+    }
+
+    @Test
+    void trigger_returns400_whenInputSchemaViolated() throws Exception {
+        when(executor.execute(eq("id1"), any())).thenThrow(
+                new InvalidAgentInputException("hello", java.util.Set.of()));
+
+        mockMvc.perform(post("/api/agents/id1/trigger")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void trigger_returns500_whenAgentThrows() throws Exception {
+        when(executor.execute(eq("id1"), any())).thenThrow(
+                new AgentExecutionException("hello", new RuntimeException("boom")));
+
+        mockMvc.perform(post("/api/agents/id1/trigger")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"x\"}"))
+                .andExpect(status().isInternalServerError());
+    }
+
+    @Test
+    void trigger_returns404_whenAgentNotFound() throws Exception {
+        when(executor.execute(eq("missing"), any())).thenThrow(
+                new AgentNotFoundException("missing"));
+
+        mockMvc.perform(post("/api/agents/missing/trigger")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
                 .andExpect(status().isNotFound());
     }
 

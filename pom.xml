@@ -13,6 +13,7 @@
 
     <modules>
         <module>sdk</module>
+        <module>sdk/examples/hello</module>
         <module>backend</module>
     </modules>
 </project>

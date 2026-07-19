@@ -1,5 +1,6 @@
 package com.norwegiancorgi.panoptes.agent;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.norwegiancorgi.panoptes.agent.dto.AgentConfigRequest;
 import com.norwegiancorgi.panoptes.agent.dto.AgentConfigResponse;
 import jakarta.validation.Valid;
@@ -22,9 +23,11 @@ import java.util.List;
 public class AgentRegistryController {
 
     private final AgentRegistryService service;
+    private final AgentExecutor executor;
 
-    public AgentRegistryController(AgentRegistryService service) {
+    public AgentRegistryController(AgentRegistryService service, AgentExecutor executor) {
         this.service = service;
+        this.executor = executor;
     }
 
     @GetMapping
@@ -59,5 +62,10 @@ public class AgentRegistryController {
     public ResponseEntity<Void> delete(@PathVariable String id) {
         service.delete(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{id}/trigger")
+    public JsonNode trigger(@PathVariable String id, @RequestBody JsonNode input) {
+        return executor.execute(id, input);
     }
 }
