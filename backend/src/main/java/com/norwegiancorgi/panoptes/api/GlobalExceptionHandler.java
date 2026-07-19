@@ -7,6 +7,7 @@ import com.norwegiancorgi.panoptes.agent.exception.AgentNotFoundException;
 import com.norwegiancorgi.panoptes.agent.exception.InvalidAgentConfigException;
 import com.norwegiancorgi.panoptes.agent.exception.InvalidAgentInputException;
 import com.norwegiancorgi.panoptes.agent.exception.InvalidAgentOutputException;
+import com.norwegiancorgi.panoptes.event.exception.EventNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -22,6 +23,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AgentNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFound(AgentNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ErrorResponse(ex.getMessage()));
+    }
+
+    @ExceptionHandler(EventNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleEventNotFound(EventNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(new ErrorResponse(ex.getMessage()));
     }

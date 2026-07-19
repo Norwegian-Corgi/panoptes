@@ -157,7 +157,7 @@ class AgentRegistryControllerTest {
     @Test
     void trigger_returnsAgentOutput() throws Exception {
         JsonNode output = mapper.readTree("{\"message\":\"hi, world\"}");
-        when(executor.execute(eq("id1"), any())).thenReturn(output);
+        when(executor.execute(eq("id1"), any(), any())).thenReturn(output);
 
         mockMvc.perform(post("/api/agents/id1/trigger")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -168,7 +168,7 @@ class AgentRegistryControllerTest {
 
     @Test
     void trigger_returns400_whenInputSchemaViolated() throws Exception {
-        when(executor.execute(eq("id1"), any())).thenThrow(
+        when(executor.execute(eq("id1"), any(), any())).thenThrow(
                 new InvalidAgentInputException("hello", java.util.Set.of()));
 
         mockMvc.perform(post("/api/agents/id1/trigger")
@@ -179,7 +179,7 @@ class AgentRegistryControllerTest {
 
     @Test
     void trigger_returns500_whenAgentThrows() throws Exception {
-        when(executor.execute(eq("id1"), any())).thenThrow(
+        when(executor.execute(eq("id1"), any(), any())).thenThrow(
                 new AgentExecutionException("hello", new RuntimeException("boom")));
 
         mockMvc.perform(post("/api/agents/id1/trigger")
@@ -190,7 +190,7 @@ class AgentRegistryControllerTest {
 
     @Test
     void trigger_returns404_whenAgentNotFound() throws Exception {
-        when(executor.execute(eq("missing"), any())).thenThrow(
+        when(executor.execute(eq("missing"), any(), any())).thenThrow(
                 new AgentNotFoundException("missing"));
 
         mockMvc.perform(post("/api/agents/missing/trigger")

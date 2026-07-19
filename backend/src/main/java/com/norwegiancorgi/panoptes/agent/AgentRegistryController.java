@@ -3,6 +3,7 @@ package com.norwegiancorgi.panoptes.agent;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.norwegiancorgi.panoptes.agent.dto.AgentConfigRequest;
 import com.norwegiancorgi.panoptes.agent.dto.AgentConfigResponse;
+import com.norwegiancorgi.panoptes.event.TriggerType;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -66,6 +67,6 @@ public class AgentRegistryController {
 
     @PostMapping("/{id}/trigger")
     public JsonNode trigger(@PathVariable String id, @RequestBody JsonNode input) {
-        return executor.execute(id, input);
+        return executor.execute(id, input, TriggerType.MANUAL);
     }
 }
