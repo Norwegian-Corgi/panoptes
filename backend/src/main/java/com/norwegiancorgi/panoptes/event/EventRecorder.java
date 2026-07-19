@@ -12,17 +12,21 @@ public class EventRecorder {
     private static final String MVP_SUBJECT_ID = "root";
 
     private final EventRepository repository;
+    private final EventPublisher publisher;
 
-    public EventRecorder(EventRepository repository) {
+    public EventRecorder(EventRepository repository, EventPublisher publisher) {
         this.repository = repository;
+        this.publisher = publisher;
     }
 
     public Event recordSuccess(AgentConfig config, TriggerType triggerType,
                                JsonNode input, JsonNode payload, long durationMs) {
-        return repository.save(baseEvent(config, triggerType, input, durationMs)
+        Event saved = repository.save(baseEvent(config, triggerType, input, durationMs)
                 .status(EventStatus.SUCCESS)
                 .payload(payload)
                 .build());
+        publisher.publish(saved);
+        return saved;
     }
 
     public Event recordFailure(AgentConfig config, TriggerType triggerType,
