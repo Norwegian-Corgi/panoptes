@@ -31,6 +31,7 @@ public class AgentConfig {
     private JsonNode inputSchema;
     private JsonNode outputSchema;
     private List<String> subscribesTo;
+    private String schedule;
     private String createdBy;
 
     private Instant createdAt;

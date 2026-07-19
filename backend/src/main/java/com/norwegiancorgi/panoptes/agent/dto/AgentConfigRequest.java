@@ -42,5 +42,7 @@ public record AgentConfigRequest(
         @NotNull
         JsonNode outputSchema,
 
-        List<String> subscribesTo
+        List<String> subscribesTo,
+
+        String schedule
 ) {}

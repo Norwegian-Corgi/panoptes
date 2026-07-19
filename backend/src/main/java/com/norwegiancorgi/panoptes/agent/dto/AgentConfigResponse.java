@@ -16,6 +16,7 @@ public record AgentConfigResponse(
         JsonNode inputSchema,
         JsonNode outputSchema,
         List<String> subscribesTo,
+        String schedule,
         String createdBy,
         Instant createdAt,
         Instant updatedAt
@@ -31,6 +32,7 @@ public record AgentConfigResponse(
                 config.getInputSchema(),
                 config.getOutputSchema(),
                 config.getSubscribesTo(),
+                config.getSchedule(),
                 config.getCreatedBy(),
                 config.getCreatedAt(),
                 config.getUpdatedAt()

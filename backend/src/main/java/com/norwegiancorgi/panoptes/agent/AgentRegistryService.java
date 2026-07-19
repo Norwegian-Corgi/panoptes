@@ -10,6 +10,8 @@ import com.norwegiancorgi.panoptes.agent.dto.AgentConfigRequest;
 import com.norwegiancorgi.panoptes.agent.exception.AgentAlreadyExistsException;
 import com.norwegiancorgi.panoptes.agent.exception.AgentNotFoundException;
 import com.norwegiancorgi.panoptes.agent.exception.InvalidAgentConfigException;
+import com.norwegiancorgi.panoptes.scheduling.AgentScheduler;
+import org.quartz.CronExpression;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
@@ -26,13 +28,17 @@ public class AgentRegistryService {
 
     private final AgentConfigRepository repository;
     private final AgentProperties properties;
+    private final AgentScheduler scheduler;
     private final JsonSchemaFactory schemaFactory =
             JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012);
     private final JsonSchema metaSchema = schemaFactory.getSchema(SchemaLocation.of(META_SCHEMA_URI));
 
-    public AgentRegistryService(AgentConfigRepository repository, AgentProperties properties) {
+    public AgentRegistryService(AgentConfigRepository repository,
+                                AgentProperties properties,
+                                AgentScheduler scheduler) {
         this.repository = repository;
         this.properties = properties;
+        this.scheduler = scheduler;
     }
 
     public List<AgentConfig> findAll() {
@@ -47,6 +53,7 @@ public class AgentRegistryService {
     public AgentConfig create(AgentConfigRequest request) {
         validateSchemas(request);
         validateJarExists(request.jarFile());
+        validateSchedule(request.schedule());
 
         if (repository.existsByName(request.name())) {
             throw new AgentAlreadyExistsException(request.name());
@@ -62,22 +69,27 @@ public class AgentRegistryService {
                 .inputSchema(request.inputSchema())
                 .outputSchema(request.outputSchema())
                 .subscribesTo(request.subscribesTo())
+                .schedule(request.schedule())
                 .createdBy(MVP_SUBJECT_ID)
                 .createdAt(now)
                 .updatedAt(now)
                 .build();
 
+        AgentConfig saved;
         try {
-            return repository.save(config);
+            saved = repository.save(config);
         } catch (DuplicateKeyException e) {
             throw new AgentAlreadyExistsException(request.name());
         }
+        scheduler.schedule(saved);
+        return saved;
     }
 
     public AgentConfig update(String id, AgentConfigRequest request) {
         AgentConfig existing = findById(id);
         validateSchemas(request);
         validateJarExists(request.jarFile());
+        validateSchedule(request.schedule());
 
         if (!existing.getName().equals(request.name()) && repository.existsByName(request.name())) {
             throw new AgentAlreadyExistsException(request.name());
@@ -91,19 +103,24 @@ public class AgentRegistryService {
         existing.setInputSchema(request.inputSchema());
         existing.setOutputSchema(request.outputSchema());
         existing.setSubscribesTo(request.subscribesTo());
+        existing.setSchedule(request.schedule());
         existing.setUpdatedAt(Instant.now());
 
+        AgentConfig saved;
         try {
-            return repository.save(existing);
+            saved = repository.save(existing);
         } catch (DuplicateKeyException e) {
             throw new AgentAlreadyExistsException(request.name());
         }
+        scheduler.reschedule(saved);
+        return saved;
     }
 
     public void delete(String id) {
         if (!repository.existsById(id)) {
             throw new AgentNotFoundException(id);
         }
+        scheduler.unschedule(id);
         repository.deleteById(id);
     }
 
@@ -126,6 +143,16 @@ public class AgentRegistryService {
         if (!errors.isEmpty()) {
             throw new InvalidAgentConfigException(
                     field + " is not a valid JSON Schema: " + errors);
+        }
+    }
+
+    private void validateSchedule(String schedule) {
+        if (schedule == null || schedule.isBlank()) {
+            return;
+        }
+        if (!CronExpression.isValidExpression(schedule)) {
+            throw new InvalidAgentConfigException(
+                    "schedule is not a valid Quartz cron expression: " + schedule);
         }
     }
 

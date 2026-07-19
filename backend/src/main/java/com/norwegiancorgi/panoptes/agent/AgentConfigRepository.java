@@ -11,4 +11,6 @@ public interface AgentConfigRepository extends MongoRepository<AgentConfig, Stri
     boolean existsByName(String name);
 
     List<AgentConfig> findBySubscribesToContaining(String eventType);
+
+    List<AgentConfig> findByScheduleNotNull();
 }

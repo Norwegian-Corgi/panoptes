@@ -6,6 +6,7 @@ import com.norwegiancorgi.panoptes.agent.dto.AgentConfigRequest;
 import com.norwegiancorgi.panoptes.agent.exception.AgentAlreadyExistsException;
 import com.norwegiancorgi.panoptes.agent.exception.AgentNotFoundException;
 import com.norwegiancorgi.panoptes.agent.exception.InvalidAgentConfigException;
+import com.norwegiancorgi.panoptes.scheduling.AgentScheduler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -33,6 +34,9 @@ class AgentRegistryServiceTest {
     @Mock
     private AgentConfigRepository repository;
 
+    @Mock
+    private AgentScheduler scheduler;
+
     @TempDir
     Path tempAgentsDir;
 
@@ -41,7 +45,8 @@ class AgentRegistryServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AgentRegistryService(repository, new AgentProperties(tempAgentsDir.toString()));
+        service = new AgentRegistryService(repository,
+                new AgentProperties(tempAgentsDir.toString()), scheduler);
     }
 
     @Test
@@ -87,7 +92,8 @@ class AgentRegistryServiceTest {
                 null,
                 mapper.readTree("{\"type\": \"not-a-real-type\"}"),
                 validSchema(),
-                List.of()
+                List.of(),
+                null
         );
 
         assertThatThrownBy(() -> service.create(request))
@@ -152,6 +158,7 @@ class AgentRegistryServiceTest {
 
         service.delete("id1");
 
+        verify(scheduler).unschedule("id1");
         verify(repository).deleteById("id1");
     }
 
@@ -161,6 +168,47 @@ class AgentRegistryServiceTest {
 
         assertThatThrownBy(() -> service.delete("missing"))
                 .isInstanceOf(AgentNotFoundException.class);
+        verify(scheduler, never()).unschedule(any());
+    }
+
+    @Test
+    void create_schedulesAgent_afterSave() throws Exception {
+        createJar("hello.jar");
+        AgentConfigRequest request = validRequest("hello", "hello.jar", "0 */5 * * * ?");
+        when(repository.existsByName("hello")).thenReturn(false);
+        when(repository.save(any(AgentConfig.class))).thenAnswer(inv -> {
+            AgentConfig arg = inv.getArgument(0);
+            arg.setId("generated-id");
+            return arg;
+        });
+
+        AgentConfig saved = service.create(request);
+
+        assertThat(saved.getSchedule()).isEqualTo("0 */5 * * * ?");
+        verify(scheduler).schedule(saved);
+    }
+
+    @Test
+    void create_throwsInvalidConfig_whenCronIsInvalid() throws Exception {
+        createJar("hello.jar");
+        AgentConfigRequest request = validRequest("hello", "hello.jar", "not a cron");
+
+        assertThatThrownBy(() -> service.create(request))
+                .isInstanceOf(InvalidAgentConfigException.class)
+                .hasMessageContaining("cron");
+        verify(scheduler, never()).schedule(any());
+    }
+
+    @Test
+    void update_reschedulesAgent_afterSave() throws Exception {
+        createJar("hello.jar");
+        AgentConfig existing = AgentConfig.builder().id("id1").name("hello").build();
+        when(repository.findById("id1")).thenReturn(Optional.of(existing));
+        when(repository.save(any(AgentConfig.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        AgentConfig updated = service.update("id1", validRequest("hello", "hello.jar", "0 */10 * * * ?"));
+
+        verify(scheduler).reschedule(updated);
     }
 
     private JsonNode validSchema() throws Exception {
@@ -175,6 +223,10 @@ class AgentRegistryServiceTest {
     }
 
     private AgentConfigRequest validRequest(String name, String jarFile) throws Exception {
+        return validRequest(name, jarFile, null);
+    }
+
+    private AgentConfigRequest validRequest(String name, String jarFile, String schedule) throws Exception {
         return new AgentConfigRequest(
                 name,
                 "test agent",
@@ -183,7 +235,8 @@ class AgentRegistryServiceTest {
                 null,
                 validSchema(),
                 validSchema(),
-                List.of()
+                List.of(),
+                schedule
         );
     }
 
