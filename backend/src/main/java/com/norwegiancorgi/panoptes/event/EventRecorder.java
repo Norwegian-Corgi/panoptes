@@ -2,14 +2,13 @@ package com.norwegiancorgi.panoptes.event;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.norwegiancorgi.panoptes.agent.AgentConfig;
+import com.norwegiancorgi.panoptes.auth.CurrentUser;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
 
 @Component
 public class EventRecorder {
-
-    private static final String MVP_SUBJECT_ID = "root";
 
     private final EventRepository repository;
     private final EventPublisher publisher;
@@ -44,7 +43,7 @@ public class EventRecorder {
                 .agentName(config.getName())
                 .eventType("agent." + config.getName())
                 .triggerType(triggerType)
-                .triggeredBy(MVP_SUBJECT_ID)
+                .triggeredBy(CurrentUser.name())
                 .input(input)
                 .durationMs(durationMs)
                 .createdAt(Instant.now());

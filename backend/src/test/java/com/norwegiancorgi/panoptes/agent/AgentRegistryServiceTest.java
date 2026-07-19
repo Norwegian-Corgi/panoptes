@@ -64,7 +64,7 @@ class AgentRegistryServiceTest {
 
         assertThat(saved.getId()).isEqualTo("generated-id");
         assertThat(saved.getName()).isEqualTo("hello");
-        assertThat(saved.getCreatedBy()).isEqualTo("root");
+        assertThat(saved.getCreatedBy()).isEqualTo("system");
     }
 
     @Test

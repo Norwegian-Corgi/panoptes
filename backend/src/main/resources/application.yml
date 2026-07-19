@@ -25,3 +25,8 @@ management:
 panoptes:
   agents:
     jar-directory: ${PANOPTES_AGENTS_DIR:./agents}
+  auth:
+    username: ${PANOPTES_AUTH_USERNAME:root}
+    password: ${PANOPTES_AUTH_PASSWORD:root}
+    jwt-secret: ${PANOPTES_JWT_SECRET:dev-only-secret-please-override-in-prod-min-32-chars-long}
+    jwt-expiry-hours: ${PANOPTES_JWT_EXPIRY_HOURS:24}

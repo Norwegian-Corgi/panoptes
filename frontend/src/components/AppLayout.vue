@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { RouterLink, RouterView } from 'vue-router'
+import { RouterLink, RouterView, useRouter } from 'vue-router'
+import { logout, username } from '../auth/session'
+
+const router = useRouter()
+
+async function signOut() {
+  logout()
+  await router.replace('/login')
+}
 </script>
 
 <template>
@@ -10,7 +18,16 @@ import { RouterLink, RouterView } from 'vue-router'
         <RouterLink to="/agents" class="nav-link">Agents</RouterLink>
         <RouterLink to="/events" class="nav-link">Events</RouterLink>
       </nav>
-      <div class="footer">Lightweight agent orchestration</div>
+      <div class="footer">
+        <div class="user-row">
+          <div>
+            <div class="user-label">Signed in as</div>
+            <div class="user-name">{{ username ?? 'unknown' }}</div>
+          </div>
+          <button class="sign-out" @click="signOut" title="Sign out">Sign out</button>
+        </div>
+        <div class="tagline">Lightweight agent orchestration</div>
+      </div>
     </aside>
     <main class="content">
       <RouterView />
@@ -60,10 +77,41 @@ nav {
   color: #fff;
 }
 .footer {
-  font-size: 12px;
-  color: #6a7280;
   padding-top: 20px;
   border-top: 1px solid #374049;
+}
+.user-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.user-label {
+  font-size: 11px;
+  color: #6a7280;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.user-name {
+  font-size: 13px;
+  color: #f7f8fa;
+  font-weight: 600;
+}
+.sign-out {
+  font-size: 12px;
+  padding: 4px 8px;
+  background: transparent;
+  color: #cbd2d9;
+  border: 1px solid #374049;
+}
+.sign-out:hover {
+  background: #2b3138;
+  color: #fff;
+}
+.tagline {
+  font-size: 11px;
+  color: #6a7280;
 }
 .content {
   flex: 1;

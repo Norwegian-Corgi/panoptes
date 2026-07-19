@@ -1,9 +1,16 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { isAuthenticated } from '../auth/session'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '/', redirect: '/agents' },
+    {
+      path: '/login',
+      name: 'login',
+      component: () => import('../views/LoginView.vue'),
+      meta: { public: true },
+    },
     {
       path: '/agents',
       name: 'agents',
@@ -32,6 +39,17 @@ const router = createRouter({
       props: true,
     },
   ],
+})
+
+router.beforeEach((to) => {
+  const isPublic = to.meta.public === true
+  if (!isPublic && !isAuthenticated.value) {
+    return { path: '/login', query: { redirect: to.fullPath } }
+  }
+  if (isPublic && isAuthenticated.value && to.name === 'login') {
+    return { path: '/agents' }
+  }
+  return true
 })
 
 export default router

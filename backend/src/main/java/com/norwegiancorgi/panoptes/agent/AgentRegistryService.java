@@ -10,6 +10,7 @@ import com.norwegiancorgi.panoptes.agent.dto.AgentConfigRequest;
 import com.norwegiancorgi.panoptes.agent.exception.AgentAlreadyExistsException;
 import com.norwegiancorgi.panoptes.agent.exception.AgentNotFoundException;
 import com.norwegiancorgi.panoptes.agent.exception.InvalidAgentConfigException;
+import com.norwegiancorgi.panoptes.auth.CurrentUser;
 import com.norwegiancorgi.panoptes.scheduling.AgentScheduler;
 import org.quartz.CronExpression;
 import org.springframework.dao.DuplicateKeyException;
@@ -23,7 +24,6 @@ import java.util.Set;
 
 @Service
 public class AgentRegistryService {
-    private static final String MVP_SUBJECT_ID = "root";
     private static final String META_SCHEMA_URI = "https://json-schema.org/draft/2020-12/schema";
 
     private final AgentConfigRepository repository;
@@ -70,7 +70,7 @@ public class AgentRegistryService {
                 .outputSchema(request.outputSchema())
                 .subscribesTo(request.subscribesTo())
                 .schedule(request.schedule())
-                .createdBy(MVP_SUBJECT_ID)
+                .createdBy(CurrentUser.name())
                 .createdAt(now)
                 .updatedAt(now)
                 .build();
