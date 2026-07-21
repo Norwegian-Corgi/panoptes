@@ -58,4 +58,15 @@ public class HelloAgent implements Agent {
 
 Build your agent to a JAR (any standard Maven / Gradle setup works — no plugin required). Drop the resulting JAR into the platform's configured agents directory (`./agents/` by default; mounted into the container via Docker Compose). Register the agent with the platform by `POST`ing its config to `/api/agents`, referencing the JAR filename and the fully-qualified class name.
 
+### Publishing the bundled example agents
+
+The reference agents under `sdk/examples/` (`hello`, `http-get`) can be built and copied into `./agents/` in one shot:
+
+```bash
+sdk/publish-agents.sh              # build every example, then copy
+sdk/publish-agents.sh --no-build   # just copy what's already in target/
+```
+
+Each JAR is named after its module directory (e.g. `sdk/examples/hello/target/*.jar` → `agents/hello.jar`) so `AgentConfig.jarFile` values stay stable across version bumps.
+
 See the top-level [`README.md`](../README.md) for platform setup and [`PROJECT_BRIEF.md`](../PROJECT_BRIEF.md) for the design decisions behind these choices.
