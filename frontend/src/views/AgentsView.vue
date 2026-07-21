@@ -53,7 +53,7 @@ onMounted(load)
     <thead>
       <tr>
         <th>Name</th>
-        <th>JAR / class</th>
+        <th>Type</th>
         <th>Schedule</th>
         <th>Subscribes to</th>
         <th style="width: 220px">Actions</th>
@@ -69,10 +69,7 @@ onMounted(load)
             {{ agent.description }}
           </div>
         </td>
-        <td class="mono">
-          {{ agent.jarFile }}<br />
-          <span class="muted">{{ agent.className }}</span>
-        </td>
+        <td class="mono">{{ agent.agentType }}</td>
         <td class="mono">
           <span v-if="agent.schedule">{{ agent.schedule }}</span>
           <span v-else class="muted">—</span>

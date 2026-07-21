@@ -23,8 +23,6 @@ management:
         include: health,info
 
 panoptes:
-  agents:
-    jar-directory: ${PANOPTES_AGENTS_DIR:./agents}
   auth:
     username: ${PANOPTES_AUTH_USERNAME:root}
     password: ${PANOPTES_AUTH_PASSWORD:root}

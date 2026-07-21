@@ -21,18 +21,7 @@ public record AgentConfigRequest(
         String description,
 
         @NotBlank
-        @Pattern(
-                regexp = "^[A-Za-z0-9._-]+\\.jar$",
-                message = "must be a .jar filename (no path separators)"
-        )
-        String jarFile,
-
-        @NotBlank
-        @Pattern(
-                regexp = "^([a-zA-Z_$][a-zA-Z\\d_$]*\\.)*[a-zA-Z_$][a-zA-Z\\d_$]*$",
-                message = "must be a valid Java fully-qualified class name"
-        )
-        String className,
+        String agentType,
 
         JsonNode parameters,
 

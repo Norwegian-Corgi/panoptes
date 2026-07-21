@@ -2,8 +2,8 @@
 import axios from 'axios'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { agentsApi } from '../api/agents'
-import type { AgentConfig, AgentConfigRequest, ApiError } from '../api/types'
+import { agentsApi, agentTypesApi } from '../api/agents'
+import type { AgentConfig, AgentConfigRequest, AgentType, ApiError } from '../api/types'
 import JsonEditor from '../components/JsonEditor.vue'
 
 const props = defineProps<{ id?: string }>()
@@ -14,8 +14,7 @@ const isEdit = computed(() => Boolean(props.id))
 const form = ref<AgentConfigRequest>({
   name: '',
   description: '',
-  jarFile: '',
-  className: '',
+  agentType: '',
   parameters: {},
   inputSchema: { type: 'object' },
   outputSchema: { type: 'object' },
@@ -23,6 +22,7 @@ const form = ref<AgentConfigRequest>({
   schedule: '',
 })
 const subscribesToText = ref('')
+const agentTypes = ref<AgentType[]>([])
 const loading = ref(false)
 const saving = ref(false)
 const error = ref<string | null>(null)
@@ -33,6 +33,14 @@ const triggerResult = ref<unknown | null>(null)
 const triggerError = ref<string | null>(null)
 const triggering = ref(false)
 
+async function loadAgentTypes() {
+  try {
+    agentTypes.value = await agentTypesApi.list()
+  } catch (e) {
+    error.value = extractError(e)
+  }
+}
+
 async function load() {
   if (!props.id) return
   loading.value = true
@@ -41,8 +49,7 @@ async function load() {
     form.value = {
       name: agent.name,
       description: agent.description,
-      jarFile: agent.jarFile,
-      className: agent.className,
+      agentType: agent.agentType,
       parameters: agent.parameters,
       inputSchema: agent.inputSchema,
       outputSchema: agent.outputSchema,
@@ -55,6 +62,15 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+function onTypeSelected() {
+  if (isEdit.value) return
+  const selected = agentTypes.value.find((t) => t.id === form.value.agentType)
+  if (!selected) return
+  form.value.inputSchema = selected.defaultInputSchema
+  form.value.outputSchema = selected.defaultOutputSchema
+  form.value.parameters = selected.defaultParameters
 }
 
 async function save() {
@@ -126,7 +142,10 @@ function extractError(e: unknown): string {
   return (e as Error).message ?? String(e)
 }
 
-onMounted(load)
+onMounted(async () => {
+  await loadAgentTypes()
+  await load()
+})
 </script>
 
 <template>
@@ -154,18 +173,15 @@ onMounted(load)
         <input type="text" v-model="form.description" placeholder="What does this agent do?" />
       </div>
 
-      <div class="row">
-        <div class="field grow">
-          <label>JAR file</label>
-          <input type="text" v-model="form.jarFile" placeholder="my-agent.jar" />
-          <div v-if="fieldErrors.jarFile" class="error">{{ fieldErrors.jarFile }}</div>
-          <div v-else class="hint">Filename in the platform's agents directory.</div>
-        </div>
-        <div class="field grow">
-          <label>Class name</label>
-          <input type="text" v-model="form.className" placeholder="com.example.MyAgent" />
-          <div v-if="fieldErrors.className" class="error">{{ fieldErrors.className }}</div>
-        </div>
+      <div class="field">
+        <label>Agent type</label>
+        <select v-model="form.agentType" @change="onTypeSelected">
+          <option value="" disabled>Select a type…</option>
+          <option v-for="t in agentTypes" :key="t.id" :value="t.id">
+            {{ t.displayName }} — {{ t.description }}
+          </option>
+        </select>
+        <div v-if="fieldErrors.agentType" class="error">{{ fieldErrors.agentType }}</div>
       </div>
 
       <div class="row">

@@ -2,8 +2,7 @@ export interface AgentConfig {
   id: string
   name: string
   description: string | null
-  jarFile: string
-  className: string
+  agentType: string
   parameters: unknown
   inputSchema: unknown
   outputSchema: unknown
@@ -17,13 +16,21 @@ export interface AgentConfig {
 export interface AgentConfigRequest {
   name: string
   description?: string | null
-  jarFile: string
-  className: string
+  agentType: string
   parameters?: unknown
   inputSchema: unknown
   outputSchema: unknown
   subscribesTo?: string[] | null
   schedule?: string | null
+}
+
+export interface AgentType {
+  id: string
+  displayName: string
+  description: string
+  defaultInputSchema: unknown
+  defaultOutputSchema: unknown
+  defaultParameters: unknown
 }
 
 export type EventStatus = 'SUCCESS' | 'FAILED'

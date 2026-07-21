@@ -25,8 +25,7 @@ public class AgentConfig {
     private String name;
 
     private String description;
-    private String jarFile;
-    private String className;
+    private String agentType;
     private JsonNode parameters;
     private JsonNode inputSchema;
     private JsonNode outputSchema;

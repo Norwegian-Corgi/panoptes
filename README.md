@@ -12,8 +12,7 @@ See [`PROJECT_BRIEF.md`](./PROJECT_BRIEF.md) for the full design and architectur
 panoptes/
 ├── backend/          Spring Boot 3.x app (Java 21)
 ├── frontend/         Vue 3 + TypeScript SPA (Vite)
-├── sdk/              Panoptes SDK — the Agent contract
-├── agents/           Directory mounted into the backend where agent JARs live
+├── sdk/              Panoptes SDK — the Agent contract + reference examples
 ├── docker-compose.yml  MongoDB + RabbitMQ for local dev
 └── pom.xml           Maven reactor (builds sdk + backend)
 ```
@@ -52,6 +51,8 @@ npm run dev
 
 The frontend serves at http://localhost:5173.
 
-## Building an agent
+## Using agents
 
-Agent development happens outside this repo. Add `panoptes-sdk` as a Maven dependency, implement `com.norwegiancorgi.panoptes.sdk.Agent`, and drop the built JAR into `./agents/`. Register the agent with the platform via JSON config (schema TBD).
+Built-in agent types (Hello, HTTP GET) are bundled in the backend. When creating an agent in the UI, select a type from the dropdown — the platform handles instantiation and execution with no JAR files or classnames required.
+
+To add a new built-in type, see `CHANGELOG.md`.

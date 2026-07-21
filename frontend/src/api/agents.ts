@@ -1,5 +1,5 @@
 import { http } from './http'
-import type { AgentConfig, AgentConfigRequest } from './types'
+import type { AgentConfig, AgentConfigRequest, AgentType } from './types'
 
 export const agentsApi = {
   list(): Promise<AgentConfig[]> {
@@ -24,5 +24,11 @@ export const agentsApi = {
 
   trigger(id: string, input: unknown): Promise<unknown> {
     return http.post(`/api/agents/${id}/trigger`, input).then((r) => r.data)
+  },
+}
+
+export const agentTypesApi = {
+  list(): Promise<AgentType[]> {
+    return http.get<AgentType[]>('/api/agent-types').then((r) => r.data)
   },
 }
