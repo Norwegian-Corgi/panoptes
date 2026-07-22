@@ -3,6 +3,7 @@ package com.norwegiancorgi.panoptes.agents;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.norwegiancorgi.panoptes.agent.exception.AgentClassLoadException;
+import com.norwegiancorgi.panoptes.agents.builtin.ConditionalForwardAgent;
 import com.norwegiancorgi.panoptes.agents.builtin.HelloAgent;
 import com.norwegiancorgi.panoptes.agents.builtin.HttpGetAgent;
 import com.norwegiancorgi.panoptes.sdk.Agent;
@@ -43,6 +44,27 @@ public class AgentTypeRegistry {
                 schema("""
                         {
                           "greeting": "Hello"
+                        }""")
+        );
+
+        register("conditional-forward", "Conditional Forward",
+                "Evaluates a SpEL condition against the input payload and forwards it if true",
+                ConditionalForwardAgent.class,
+                schema("""
+                        {
+                          "$schema": "https://json-schema.org/draft/2020-12/schema",
+                          "type": "object",
+                          "description": "Any event payload — the condition can reference any field via #input['field']"
+                        }"""),
+                schema("""
+                        {
+                          "$schema": "https://json-schema.org/draft/2020-12/schema",
+                          "type": "object",
+                          "description": "Either the original input (forwarded) or {forwarded: false} (filtered)"
+                        }"""),
+                schema("""
+                        {
+                          "condition": "#input['field'] == 'value'"
                         }""")
         );
 

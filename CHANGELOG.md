@@ -26,6 +26,7 @@
 |----|-------------|-------------|
 | `hello` | Hello | Returns a greeting message |
 | `http-get` | HTTP GET | Makes an HTTP GET request and returns the response |
+| `conditional-forward` | Conditional Forward | Evaluates a SpEL condition against the input payload and forwards it if true |
 
 **Adding a new built-in type:**
 
