@@ -2,22 +2,22 @@ package com.norwegiancorgi.panoptes.agent;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.norwegiancorgi.panoptes.agent.exception.AgentClassLoadException;
 import com.norwegiancorgi.panoptes.agent.exception.AgentExecutionException;
 import com.norwegiancorgi.panoptes.agent.exception.AgentNotFoundException;
 import com.norwegiancorgi.panoptes.agent.exception.InvalidAgentInputException;
 import com.norwegiancorgi.panoptes.agent.exception.InvalidAgentOutputException;
+import com.norwegiancorgi.panoptes.agents.AgentTypeRegistry;
 import com.norwegiancorgi.panoptes.event.EventRecorder;
 import com.norwegiancorgi.panoptes.event.TriggerType;
+import com.norwegiancorgi.panoptes.sdk.Agent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -34,43 +34,35 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class AgentExecutorTest {
 
-    private static final Path EXAMPLE_JAR = Path.of(
-            "..", "sdk", "examples", "hello", "target",
-            "hello-example-agent-0.1.0-SNAPSHOT.jar");
-
-    private static final String HELLO_CLASS =
-            "com.norwegiancorgi.panoptes.examples.hello.HelloAgent";
-    private static final String THROWING_CLASS =
-            "com.norwegiancorgi.panoptes.examples.hello.ThrowingAgent";
-
     @Mock
     private AgentConfigRepository repository;
 
     @Mock
-    private EventRecorder recorder;
+    private AgentTypeRegistry agentTypeRegistry;
 
-    @TempDir
-    Path agentsDir;
+    @Mock
+    private EventRecorder recorder;
 
     private AgentExecutor executor;
     private final ObjectMapper mapper = new ObjectMapper();
 
     @BeforeEach
-    void setUp() throws Exception {
-        assertThat(EXAMPLE_JAR)
-                .as("build sdk/examples/hello before running this test (mvn install)")
-                .exists();
-        Files.copy(EXAMPLE_JAR, agentsDir.resolve("hello.jar"));
-        executor = new AgentExecutor(repository,
-                new AgentProperties(agentsDir.toString()), recorder);
+    void setUp() {
+        executor = new AgentExecutor(repository, agentTypeRegistry, recorder);
     }
 
     @Test
     void execute_returnsAgentOutput_forValidInputAndOutput() throws Exception {
         AgentConfig config = helloConfig();
         when(repository.findById("id1")).thenReturn(Optional.of(config));
-        JsonNode input = mapper.readTree("{\"name\":\"panoptes\"}");
+        Agent agent = (input, ctx) -> {
+            String greeting = ctx.getParameters().path("greeting").asText("Hello");
+            String name = input.path("name").asText("world");
+            return mapper.readTree("{\"message\":\"" + greeting + ", " + name + "\"}");
+        };
+        when(agentTypeRegistry.instantiate("hello")).thenReturn(agent);
 
+        JsonNode input = mapper.readTree("{\"name\":\"panoptes\"}");
         JsonNode output = executor.execute("id1", input, TriggerType.MANUAL);
 
         assertThat(output.path("message").asText()).isEqualTo("hi, panoptes");
@@ -103,10 +95,11 @@ class AgentExecutorTest {
     @Test
     void execute_recordsFailure_whenOutputSchemaViolated() throws Exception {
         AgentConfig config = helloConfig();
-        config.setOutputSchema(mapper.readTree("""
-                {"type":"object","required":["totally_missing_field"]}
-                """));
+        config.setOutputSchema(mapper.readTree(
+                "{\"type\":\"object\",\"required\":[\"totally_missing_field\"]}"));
         when(repository.findById("id1")).thenReturn(Optional.of(config));
+        when(agentTypeRegistry.instantiate("hello"))
+                .thenReturn((input, ctx) -> mapper.readTree("{\"message\":\"hi\"}"));
 
         assertThatThrownBy(() -> executor.execute("id1",
                 mapper.readTree("{\"name\":\"x\"}"), TriggerType.MANUAL))
@@ -116,47 +109,26 @@ class AgentExecutorTest {
     }
 
     @Test
-    void execute_recordsFailure_whenClassNotInJar() throws Exception {
+    void execute_recordsFailure_whenAgentTypeUnknown() throws Exception {
         AgentConfig config = helloConfig();
-        config.setClassName("com.example.Missing");
         when(repository.findById("id1")).thenReturn(Optional.of(config));
+        when(agentTypeRegistry.instantiate("hello"))
+                .thenThrow(new AgentClassLoadException("hello", "Unknown agent type: hello"));
 
         assertThatThrownBy(() -> executor.execute("id1",
                 mapper.readTree("{\"name\":\"x\"}"), TriggerType.MANUAL))
                 .isInstanceOf(AgentClassLoadException.class);
         verify(recorder).recordFailure(eq(config), eq(TriggerType.MANUAL),
-                any(), contains("Class not found"), anyLong());
-    }
-
-    @Test
-    void execute_throwsClassLoad_whenClassDoesNotImplementAgent() throws Exception {
-        AgentConfig config = helloConfig();
-        config.setClassName("java.lang.String");
-        when(repository.findById("id1")).thenReturn(Optional.of(config));
-
-        assertThatThrownBy(() -> executor.execute("id1",
-                mapper.readTree("{\"name\":\"x\"}"), TriggerType.MANUAL))
-                .isInstanceOf(AgentClassLoadException.class)
-                .hasMessageContaining("does not implement");
-    }
-
-    @Test
-    void execute_throwsClassLoad_whenJarFileMissing() throws Exception {
-        AgentConfig config = helloConfig();
-        config.setJarFile("missing.jar");
-        when(repository.findById("id1")).thenReturn(Optional.of(config));
-
-        assertThatThrownBy(() -> executor.execute("id1",
-                mapper.readTree("{\"name\":\"x\"}"), TriggerType.MANUAL))
-                .isInstanceOf(AgentClassLoadException.class)
-                .hasMessageContaining("JAR file not found");
+                any(), contains("Unknown agent type"), anyLong());
     }
 
     @Test
     void execute_recordsFailure_whenAgentThrows() throws Exception {
         AgentConfig config = helloConfig();
-        config.setClassName(THROWING_CLASS);
         when(repository.findById("id1")).thenReturn(Optional.of(config));
+        when(agentTypeRegistry.instantiate("hello")).thenReturn((input, ctx) -> {
+            throw new IllegalStateException("intentional failure");
+        });
 
         assertThatThrownBy(() -> executor.execute("id1",
                 mapper.readTree("{\"name\":\"x\"}"), TriggerType.MANUAL))
@@ -165,12 +137,41 @@ class AgentExecutorTest {
                 any(), contains("intentional failure"), anyLong());
     }
 
+    @Test
+    void execute_recordsFailure_whenAgentReturnsNull() throws Exception {
+        AgentConfig config = helloConfig();
+        when(repository.findById("id1")).thenReturn(Optional.of(config));
+        when(agentTypeRegistry.instantiate("hello")).thenReturn((input, ctx) -> null);
+
+        assertThatThrownBy(() -> executor.execute("id1",
+                mapper.readTree("{\"name\":\"x\"}"), TriggerType.MANUAL))
+                .isInstanceOf(InvalidAgentOutputException.class)
+                .hasMessageContaining("null");
+        verify(recorder).recordFailure(eq(config), eq(TriggerType.MANUAL),
+                any(), any(), anyLong());
+    }
+
+    @Test
+    void execute_passesParametersToAgent_viaContext() throws Exception {
+        AgentConfig config = helloConfig();
+        when(repository.findById("id1")).thenReturn(Optional.of(config));
+
+        JsonNode[] capturedParams = new JsonNode[1];
+        when(agentTypeRegistry.instantiate("hello")).thenReturn((input, ctx) -> {
+            capturedParams[0] = ctx.getParameters();
+            return JsonNodeFactory.instance.objectNode().put("message", "ok");
+        });
+
+        executor.execute("id1", mapper.readTree("{\"name\":\"x\"}"), TriggerType.MANUAL);
+
+        assertThat(capturedParams[0].path("greeting").asText()).isEqualTo("hi");
+    }
+
     private AgentConfig helloConfig() throws Exception {
         return AgentConfig.builder()
                 .id("id1")
                 .name("hello")
-                .jarFile("hello.jar")
-                .className(HELLO_CLASS)
+                .agentType("hello")
                 .parameters(mapper.readTree("{\"greeting\":\"hi\"}"))
                 .inputSchema(mapper.readTree("""
                         {"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}

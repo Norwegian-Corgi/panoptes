@@ -207,8 +207,7 @@ class AgentRegistryControllerTest {
         return AgentConfig.builder()
                 .id(id)
                 .name(name)
-                .jarFile("hello.jar")
-                .className("com.example.TestAgent")
+                .agentType("hello")
                 .createdBy("root")
                 .build();
     }
@@ -217,8 +216,7 @@ class AgentRegistryControllerTest {
         ObjectNode root = mapper.createObjectNode();
         root.put("name", name);
         root.put("description", "test agent");
-        root.put("jarFile", "hello.jar");
-        root.put("className", "com.example.TestAgent");
+        root.put("agentType", "hello");
         JsonNode schema = mapper.readTree("""
                 {"type":"object","properties":{"m":{"type":"string"}}}
                 """);
