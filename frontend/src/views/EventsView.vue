@@ -92,6 +92,7 @@ onMounted(load)
           <option value="">Any</option>
           <option value="SUCCESS">SUCCESS</option>
           <option value="FAILED">FAILED</option>
+          <option value="SKIPPED">SKIPPED</option>
         </select>
       </div>
       <div class="field grow" style="margin: 0">

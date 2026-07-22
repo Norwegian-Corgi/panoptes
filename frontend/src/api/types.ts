@@ -33,7 +33,7 @@ export interface AgentType {
   defaultParameters: unknown
 }
 
-export type EventStatus = 'SUCCESS' | 'FAILED'
+export type EventStatus = 'SUCCESS' | 'FAILED' | 'SKIPPED'
 export type TriggerType = 'MANUAL' | 'SCHEDULED' | 'CHAINED'
 
 export interface EventResponse {

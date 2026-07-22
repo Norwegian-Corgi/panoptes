@@ -11,12 +11,15 @@ public interface Agent {
 
     /**
      * Runs the agent's logic. The input has already been validated against the
-     * agent's declared input schema; the returned value will be validated against
-     * the declared output schema before being published.
+     * agent's declared input schema; a non-null returned value will be validated
+     * against the declared output schema before being published.
      *
      * @param input   the event payload that triggered this invocation
      * @param context runtime metadata and platform utilities
-     * @return the event payload to publish (must satisfy the agent's output schema)
+     * @return the event payload to publish (must satisfy the agent's output schema),
+     *         or {@code null} to signal that no event should be published — the
+     *         invocation is recorded with a SKIPPED status and downstream
+     *         subscribers are not notified
      * @throws Exception on any failure; the platform records it and does not
      *                   publish an output event
      */

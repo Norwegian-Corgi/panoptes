@@ -27,14 +27,13 @@ class ConditionalForwardAgentTest {
     }
 
     @Test
-    void execute_returnsForwardedFalse_whenConditionIsFalse() throws Exception {
+    void execute_returnsNull_whenConditionIsFalse_toSkipEventEmission() throws Exception {
         JsonNode input = mapper.readTree("{\"count\":3}");
 
         JsonNode output = new ConditionalForwardAgent().execute(
                 input, context("#input['count'] > 5"));
 
-        assertThat(output.path("forwarded").asBoolean()).isFalse();
-        assertThat(output.size()).isEqualTo(1);
+        assertThat(output).isNull();
     }
 
     @Test

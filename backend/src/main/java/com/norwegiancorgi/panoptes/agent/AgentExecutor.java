@@ -43,7 +43,11 @@ public class AgentExecutor {
         try {
             JsonNode payload = runWithValidation(config, input);
             long durationMs = (System.nanoTime() - start) / 1_000_000;
-            recorder.recordSuccess(config, triggerType, input, payload, durationMs);
+            if (payload == null) {
+                recorder.recordSkipped(config, triggerType, input, durationMs);
+            } else {
+                recorder.recordSuccess(config, triggerType, input, payload, durationMs);
+            }
             return payload;
         } catch (RuntimeException e) {
             long durationMs = (System.nanoTime() - start) / 1_000_000;
@@ -56,7 +60,7 @@ public class AgentExecutor {
         validate(config.getInputSchema(), input, true, config.getName());
         JsonNode output = invoke(config, input);
         if (output == null) {
-            throw new InvalidAgentOutputException(config.getName(), "agent returned null");
+            return null;
         }
         validate(config.getOutputSchema(), output, false, config.getName());
         return output;

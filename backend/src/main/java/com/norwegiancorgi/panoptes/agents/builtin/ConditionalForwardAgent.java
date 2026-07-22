@@ -3,8 +3,6 @@ package com.norwegiancorgi.panoptes.agents.builtin;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.norwegiancorgi.panoptes.agents.AgentTypeDefinition;
 import com.norwegiancorgi.panoptes.agents.AgentTypeProvider;
 import com.norwegiancorgi.panoptes.agents.AgentTypeRegistry;
@@ -32,19 +30,13 @@ public class ConditionalForwardAgent implements Agent {
             throw new IllegalArgumentException("parameters.condition must not be blank");
         }
 
-        boolean matched = evaluate(condition, input, context);
+        boolean matched = evaluate(condition, input);
         context.getLogger().info("Condition [{}] → {}", condition, matched);
 
-        if (matched) {
-            return input;
-        }
-
-        ObjectNode out = JsonNodeFactory.instance.objectNode();
-        out.put("forwarded", false);
-        return out;
+        return matched ? input : null;
     }
 
-    private boolean evaluate(String condition, JsonNode input, AgentContext context) {
+    private boolean evaluate(String condition, JsonNode input) {
         Map<String, Object> inputMap =
                 MAPPER.convertValue(input, new TypeReference<Map<String, Object>>() {});
 
@@ -89,7 +81,7 @@ public class ConditionalForwardAgent implements Agent {
                             {
                               "$schema": "https://json-schema.org/draft/2020-12/schema",
                               "type": "object",
-                              "description": "Either the original input (forwarded) or {forwarded: false} (filtered)"
+                              "description": "The original input (only emitted when the condition is true; on false no event is emitted)"
                             }"""),
                     AgentTypeRegistry.schema("""
                             {

@@ -97,6 +97,27 @@ class EventRecorderTest {
     }
 
     @Test
+    void recordSkipped_savesEventWithSkippedStatus_andDoesNotPublish() throws Exception {
+        AgentConfig config = AgentConfig.builder().id("a1").name("cf").build();
+        JsonNode input = mapper.readTree("{\"count\":3}");
+        when(repository.save(any(Event.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        recorder.recordSkipped(config, TriggerType.CHAINED, input, 12L);
+
+        ArgumentCaptor<Event> captor = ArgumentCaptor.forClass(Event.class);
+        verify(repository).save(captor.capture());
+        Event saved = captor.getValue();
+        assertThat(saved.getStatus()).isEqualTo(EventStatus.SKIPPED);
+        assertThat(saved.getEventType()).isEqualTo("agent.cf");
+        assertThat(saved.getTriggerType()).isEqualTo(TriggerType.CHAINED);
+        assertThat(saved.getInput()).isEqualTo(input);
+        assertThat(saved.getDurationMs()).isEqualTo(12L);
+        assertThat(saved.getPayload()).isNull();
+        assertThat(saved.getErrorMessage()).isNull();
+        verifyNoInteractions(publisher);
+    }
+
+    @Test
     void recordFailure_savesEventWithFailedStatus_andDoesNotPublish() throws Exception {
         AgentConfig config = AgentConfig.builder().id("a1").name("hello").build();
         JsonNode input = mapper.readTree("{\"x\":1}");

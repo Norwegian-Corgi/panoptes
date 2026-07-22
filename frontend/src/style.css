@@ -226,6 +226,10 @@ tbody tr:hover {
   color: var(--color-danger);
   background: var(--color-danger-bg);
 }
+.badge.skipped {
+  color: var(--color-text-muted);
+  background: #eef0f3;
+}
 .badge.neutral {
   color: var(--color-text-muted);
   background: #eef0f3;

@@ -36,6 +36,13 @@ public class EventRecorder {
                 .build());
     }
 
+    public Event recordSkipped(AgentConfig config, TriggerType triggerType,
+                               JsonNode input, long durationMs) {
+        return repository.save(baseEvent(config, triggerType, input, durationMs)
+                .status(EventStatus.SKIPPED)
+                .build());
+    }
+
     private Event.EventBuilder baseEvent(AgentConfig config, TriggerType triggerType,
                                          JsonNode input, long durationMs) {
         return Event.builder()

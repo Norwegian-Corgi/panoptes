@@ -138,17 +138,34 @@ class AgentExecutorTest {
     }
 
     @Test
-    void execute_recordsFailure_whenAgentReturnsNull() throws Exception {
+    void execute_recordsSkipped_whenAgentReturnsNull() throws Exception {
         AgentConfig config = helloConfig();
         when(repository.findById("id1")).thenReturn(Optional.of(config));
         when(agentTypeRegistry.instantiate("hello")).thenReturn((input, ctx) -> null);
 
-        assertThatThrownBy(() -> executor.execute("id1",
-                mapper.readTree("{\"name\":\"x\"}"), TriggerType.MANUAL))
-                .isInstanceOf(InvalidAgentOutputException.class)
-                .hasMessageContaining("null");
-        verify(recorder).recordFailure(eq(config), eq(TriggerType.MANUAL),
-                any(), any(), anyLong());
+        JsonNode input = mapper.readTree("{\"name\":\"x\"}");
+        JsonNode output = executor.execute("id1", input, TriggerType.MANUAL);
+
+        assertThat(output).isNull();
+        verify(recorder).recordSkipped(eq(config), eq(TriggerType.MANUAL),
+                eq(input), anyLong());
+        verify(recorder, never()).recordSuccess(any(), any(), any(), any(), anyLong());
+        verify(recorder, never()).recordFailure(any(), any(), any(), any(), anyLong());
+    }
+
+    @Test
+    void execute_skipsOutputSchemaValidation_whenAgentReturnsNull() throws Exception {
+        AgentConfig config = helloConfig();
+        config.setOutputSchema(mapper.readTree(
+                "{\"type\":\"object\",\"required\":[\"totally_missing_field\"]}"));
+        when(repository.findById("id1")).thenReturn(Optional.of(config));
+        when(agentTypeRegistry.instantiate("hello")).thenReturn((input, ctx) -> null);
+
+        JsonNode output = executor.execute("id1",
+                mapper.readTree("{\"name\":\"x\"}"), TriggerType.MANUAL);
+
+        assertThat(output).isNull();
+        verify(recorder).recordSkipped(any(), eq(TriggerType.MANUAL), any(), anyLong());
     }
 
     @Test
