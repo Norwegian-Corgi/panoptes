@@ -5,6 +5,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.norwegiancorgi.panoptes.agents.AgentTypeDefinition;
+import com.norwegiancorgi.panoptes.agents.AgentTypeProvider;
+import com.norwegiancorgi.panoptes.agents.AgentTypeRegistry;
 import com.norwegiancorgi.panoptes.sdk.Agent;
 import com.norwegiancorgi.panoptes.sdk.AgentContext;
 import org.springframework.expression.EvaluationException;
@@ -13,6 +16,7 @@ import org.springframework.expression.ExpressionParser;
 import org.springframework.expression.ParseException;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
 import org.springframework.expression.spel.support.SimpleEvaluationContext;
+import org.springframework.stereotype.Component;
 
 import java.util.Map;
 
@@ -64,6 +68,34 @@ public class ConditionalForwardAgent implements Agent {
         } catch (EvaluationException e) {
             throw new IllegalArgumentException(
                     "Condition evaluation failed: " + e.getMessage(), e);
+        }
+    }
+
+    @Component
+    public static class TypeProvider implements AgentTypeProvider {
+        @Override
+        public AgentTypeDefinition definition() {
+            return new AgentTypeDefinition(
+                    "conditional-forward", "Conditional Forward",
+                    "Evaluates a SpEL condition against the input payload and forwards it if true",
+                    ConditionalForwardAgent.class,
+                    AgentTypeRegistry.schema("""
+                            {
+                              "$schema": "https://json-schema.org/draft/2020-12/schema",
+                              "type": "object",
+                              "description": "Any event payload — the condition can reference any field via #input['field']"
+                            }"""),
+                    AgentTypeRegistry.schema("""
+                            {
+                              "$schema": "https://json-schema.org/draft/2020-12/schema",
+                              "type": "object",
+                              "description": "Either the original input (forwarded) or {forwarded: false} (filtered)"
+                            }"""),
+                    AgentTypeRegistry.schema("""
+                            {
+                              "condition": "#input['field'] == 'value'"
+                            }""")
+            );
         }
     }
 }

@@ -6,8 +6,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.norwegiancorgi.panoptes.agents.AgentTypeDefinition;
+import com.norwegiancorgi.panoptes.agents.AgentTypeProvider;
+import com.norwegiancorgi.panoptes.agents.AgentTypeRegistry;
 import com.norwegiancorgi.panoptes.sdk.Agent;
 import com.norwegiancorgi.panoptes.sdk.AgentContext;
+import org.springframework.stereotype.Component;
 
 import java.net.URI;
 import java.net.URLEncoder;
@@ -138,5 +142,52 @@ public class HttpGetAgent implements Agent {
             out.put("body", body);
         }
         return out;
+    }
+
+    @Component
+    public static class TypeProvider implements AgentTypeProvider {
+        @Override
+        public AgentTypeDefinition definition() {
+            return new AgentTypeDefinition(
+                    "http-get", "HTTP GET", "Makes an HTTP GET request and returns the response",
+                    HttpGetAgent.class,
+                    AgentTypeRegistry.schema("""
+                            {
+                              "$schema": "https://json-schema.org/draft/2020-12/schema",
+                              "type": "object",
+                              "properties": {
+                                "url": { "type": "string", "description": "Full URL to GET" },
+                                "path": { "type": "string", "description": "Path appended to baseUrl from parameters" },
+                                "queryParams": {
+                                  "type": "object",
+                                  "additionalProperties": { "type": "string" }
+                                },
+                                "headers": {
+                                  "type": "object",
+                                  "additionalProperties": { "type": "string" }
+                                }
+                              }
+                            }"""),
+                    AgentTypeRegistry.schema("""
+                            {
+                              "$schema": "https://json-schema.org/draft/2020-12/schema",
+                              "type": "object",
+                              "properties": {
+                                "status": { "type": "integer" },
+                                "headers": { "type": "object" },
+                                "body": {}
+                              },
+                              "required": ["status", "headers", "body"]
+                            }"""),
+                    AgentTypeRegistry.schema("""
+                            {
+                              "baseUrl": "",
+                              "defaultQueryParams": {},
+                              "defaultHeaders": {},
+                              "timeoutMs": 10000,
+                              "followRedirects": true
+                            }""")
+            );
+        }
     }
 }
