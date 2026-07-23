@@ -21,8 +21,8 @@ Panoptes is a lightweight, self-hosted agent orchestration platform for both tec
 
 ## MVP Feature List (build order)
 
-1. **Agent registration** — register agents via JSON config (name, input schema, output schema, parameters, JAR reference)
-2. **Java SDK** — Maven library agents implement to define their logic and interact with the platform
+1. **Agent registration** — register agents via JSON config (name, input schema, output schema, parameters, `agentType` id)
+2. **Java SDK** — small library defining the `Agent` contract that all built-in agent types implement
 3. **Manual trigger** — trigger any agent via UI or REST API for development and testing
 4. **Event persistence** — every event emitted by an agent is stored in MongoDB with full payload and metadata
 5. **Agent chaining** — agents subscribe to event types; when a matching event is emitted, the subscribed agent is invoked
@@ -42,27 +42,25 @@ Panoptes is a lightweight, self-hosted agent orchestration platform for both tec
 
 ## Suggested Architecture
 
-**REST API (Spring Boot)** handles agent registration, manual triggers, and event history queries. **RabbitMQ** acts as the event bus — agents emit events as messages, and the platform routes them to subscribed agents based on event type. **MongoDB** stores agent configs, scheduled jobs, and the full event log. **Quartz Scheduler** (embedded in Spring Boot) handles cron-based agent execution. The **Java SDK** is a separate Maven artifact — developers implement an interface, build a JAR, and point the JSON config at it. The platform loads the JAR, runs the agent in a sandboxed ClassLoader with network egress permitted, and publishes the result as an event. **Vue 3 SPA** provides a minimal UI for config management, manual triggering, and event log inspection.
+**REST API (Spring Boot)** handles agent registration, manual triggers, and event history queries. **RabbitMQ** acts as the event bus — agents emit events as messages, and the platform routes them to subscribed agents based on event type. **MongoDB** stores agent configs, scheduled jobs, and the full event log. **Quartz Scheduler** (embedded in Spring Boot) handles cron-based agent execution. The **Java SDK** defines the `Agent` interface that every agent type implements; built-in types live in the backend and are picked up automatically at boot. The **Vue 3 SPA** provides a minimal UI for config management, manual triggering, and event log inspection.
 
 ---
 
-## JAR Delivery
+## Agent Delivery
 
-**MVP:** Local path via Docker volume. Developer builds the JAR and places it in a host directory (e.g. `./agents/`). Docker Compose mounts that directory into the platform container. The agent JSON config references the JAR by filename.
+**MVP:** Built-in agent types compiled into the backend. Each type is a class implementing `com.norwegiancorgi.panoptes.sdk.Agent` under `backend/.../agents/builtin/`, with an inner `@Component` implementing `AgentTypeProvider` that advertises its id, display name, default schemas, and default parameters. Spring's component scan discovers them at boot; the UI's type dropdown is populated from `GET /api/agent-types`. Adding a new type is a code change + rebuild — no filesystem drop-directory, no reflective loading.
 
-**Post-MVP:** REST API upload (`POST /agents/{id}/jar`). Platform accepts a multipart upload and stores the JAR on an internal mounted volume. Unblocks remote self-hosted deployments and CI/CD workflows.
-
-**Deferred:** Maven repository reference (requires running Nexus/Artifactory — too heavy for MVP).
+**Post-MVP:** External agent submission (either JAR upload or a git-pull-and-compile flow) once multi-user arrives and untrusted agent code becomes a concern. This will land alongside the process-level sandboxing described below — bringing arbitrary user code into the platform JVM is only safe under real isolation.
 
 ---
 
 ## Sandboxing
 
-**MVP:** ClassLoader isolation. Each agent JAR is loaded into its own `URLClassLoader` inside the platform JVM. Agents cannot see the platform's classes or other agents' classes. Suitable because the MVP is single-user and self-hosted — the agent author and platform operator are the same person, so agents are trusted code.
+**MVP:** None. All agents run inside the platform JVM's own classloader. Safe because agents are code the operator wrote and compiled themselves — the operator and the agent author are the same person, and the deployment is single-user and self-hosted.
 
-**Post-MVP (when multi-user is introduced):** Separate JVM process per agent, with a pre-warmed worker pool to avoid startup latency. Provides real isolation against crashes, memory leaks, `System.exit()`, and reflection escapes. Resource limits enforced via JVM flags.
+**Post-MVP (when multi-user or externally-submitted agents arrive):** Separate JVM process per agent, with a pre-warmed worker pool to avoid startup latency. Provides real isolation against crashes, memory leaks, `System.exit()`, and reflection escapes. Resource limits enforced via JVM flags.
 
-**Design constraint that keeps the migration cheap:** The SDK contract must be **JSON-in / JSON-out** from day one. Agents receive a serializable input payload and return a serializable output payload — no rich in-process Java objects, callbacks, or streams across the agent boundary. This aligns naturally with the RabbitMQ event format and means switching from ClassLoader isolation to process isolation is a swap of the invocation layer, not a breaking SDK change.
+**Design constraint that keeps the migration cheap:** The SDK contract is **JSON-in / JSON-out** from day one. Agents receive a serializable input payload and return a serializable output payload (or `null` to signal "no event to emit") — no rich in-process Java objects, callbacks, or streams across the agent boundary. This aligns naturally with the RabbitMQ event format and means switching from in-process invocation to a subprocess or container per agent is a swap of the invocation layer, not a breaking SDK change.
 
 ---
 
@@ -89,8 +87,14 @@ Validation is implemented using a mature Java library (e.g. `networknt/json-sche
 
 ## Open Questions / Risks
 
-All major architectural questions are resolved. Remaining items to firm up during implementation:
+All architectural questions in scope for 0.1.0 are resolved and shipped:
 
-- **Docker Compose layout** — service topology, volume mounts for agent JARs and MongoDB data, and environment variable conventions
-- **Agent SDK API surface** — the exact interface method(s) agents implement, and what utilities the platform exposes to agents (logging, event emission, context)
-- **RabbitMQ topology** — exchange/queue naming, routing key conventions for event-type-based subscription
+- **Docker Compose layout** — full stack (mongo + rabbit + backend + frontend) with healthchecks and ordered startup; env vars documented in `.env.example`
+- **Agent SDK API surface** — `Agent.execute(JsonNode input, AgentContext context)`; context exposes agent name, static parameters, and a scoped logger; `null` return skips event emission
+- **RabbitMQ topology** — implemented in `com.norwegiancorgi.panoptes.config.RabbitConfig` and consumed by `EventDispatcher`
+
+Open items deferred to the multi-tenant phase:
+
+- **Process-level sandboxing** — required before accepting externally-submitted agent code
+- **Keycloak integration** — the subject-ID pattern above is the migration hook; wiring is a `spring-boot-starter-oauth2-resource-server` swap
+- **Externally-submitted agents** — JAR upload or git-pull-and-compile flow, gated on sandboxing landing first

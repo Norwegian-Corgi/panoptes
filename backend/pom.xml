@@ -13,7 +13,7 @@
 
     <groupId>com.norwegiancorgi.panoptes</groupId>
     <artifactId>panoptes-backend</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
     <name>Panoptes Backend</name>
     <description>Spring Boot backend for the Panoptes agent orchestration platform</description>
 

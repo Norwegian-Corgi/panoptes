@@ -37,8 +37,5 @@ Thumbs.db
 .env.local
 .env.*.local
 
-# Agent JARs (mounted from user's build output, not committed)
-/agents/*.jar
-
 # Claude Code local config
 .claude/
