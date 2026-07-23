@@ -1,5 +1,8 @@
 package com.norwegiancorgi.panoptes.auth;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -12,6 +15,7 @@ import java.time.Instant;
 
 @RestController
 @RequestMapping("/api/auth")
+@Tag(name = "Auth", description = "Authentication and token issuance")
 public class AuthController {
 
     private final AuthProperties properties;
@@ -23,6 +27,9 @@ public class AuthController {
     }
 
     @PostMapping("/login")
+    @SecurityRequirements
+    @Operation(summary = "Exchange credentials for a JWT",
+            description = "Returns a signed bearer token to authenticate subsequent /api requests.")
     public LoginResponse login(@Valid @RequestBody LoginRequest request) {
         boolean matches = properties.username().equals(request.username())
                 && properties.password().equals(request.password());
