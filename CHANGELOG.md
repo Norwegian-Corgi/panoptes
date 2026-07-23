@@ -33,5 +33,3 @@
 1. Write a class implementing `com.norwegiancorgi.panoptes.sdk.Agent` in `backend/src/main/java/com/norwegiancorgi/panoptes/agents/builtin/`.
 2. Register it in `AgentTypeRegistry` by calling `register(...)` with the type id, display name, description, class reference, and default schemas.
 3. Rebuild and redeploy the backend.
-
-The `sdk/examples/` directory remains in the repo as reference implementations showing how agents are structured.

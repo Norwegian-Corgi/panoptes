@@ -1,72 +1,47 @@
 # Panoptes SDK
 
-The Java library agent developers implement to plug logic into the Panoptes platform.
+The Java library agents implement to plug logic into the Panoptes platform.
 
-An agent is a class that implements a single interface, packaged as a JAR, and registered with the platform via a JSON config. Panoptes loads the JAR on demand, calls the agent's `execute` method with a validated JSON input, and publishes the returned JSON as an event.
+An agent is a class that implements a single interface. The platform calls the agent's `execute` method with a JSON input (validated against the agent's declared input schema) and publishes the returned JSON as an event (validated against the output schema).
 
-## Add the dependency
+## Where agents live
 
-The SDK isn't yet published to a public Maven repo. For now, build and install it locally from the monorepo:
+Built-in agent types are compiled into the backend and discovered at boot via Spring component scan. Each type ships with:
 
-```bash
-mvn -pl sdk install
-```
+- an `Agent` implementation (the logic)
+- an inner `@Component` class implementing `AgentTypeProvider` (advertises the type id, display name, default schemas, and default parameters)
 
-Then depend on it from your agent project:
+Look under `backend/src/main/java/com/norwegiancorgi/panoptes/agents/builtin/` for the current types (`hello`, `http-get`, `conditional-forward`, `email`).
 
-```xml
-<dependency>
-    <groupId>com.norwegiancorgi.panoptes</groupId>
-    <artifactId>panoptes-sdk</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
-</dependency>
-```
+External JAR loading is **not** supported. If you need a new agent, add it to the backend module — see [Adding a new built-in type](#adding-a-new-built-in-type) below.
 
-## Write an agent
-
-Implement the `Agent` interface:
+## The interfaces
 
 ```java
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.norwegiancorgi.panoptes.sdk.Agent;
-import com.norwegiancorgi.panoptes.sdk.AgentContext;
+public interface Agent {
+    JsonNode execute(JsonNode input, AgentContext context) throws Exception;
+}
 
-public class HelloAgent implements Agent {
-
-    @Override
-    public JsonNode execute(JsonNode input, AgentContext context) {
-        String name = input.path("name").asText("world");
-        context.getLogger().info("greeting {}", name);
-
-        ObjectNode out = JsonNodeFactory.instance.objectNode();
-        out.put("greeting", "hello, " + name);
-        return out;
-    }
+public interface AgentContext {
+    String getAgentName();
+    JsonNode getParameters();
+    Logger getLogger();
 }
 ```
 
-## The contract
+## Contract
 
-- **JSON-in / JSON-out.** Inputs and outputs are `JsonNode`. No custom Java types cross the platform boundary. This constraint keeps the platform's future move from ClassLoader-isolated agents to process-isolated agents a swap of the invocation layer, not a breaking SDK change.
-- **Schemas are enforced.** The platform validates `input` against your registered input schema before calling `execute`, and validates the return value against your output schema before publishing. Throwing an exception prevents any event from being published.
+- **JSON-in / JSON-out.** Inputs and outputs are `JsonNode`. No custom Java types cross the platform boundary — this keeps the future move from ClassLoader-isolated agents to process-isolated agents a swap of the invocation layer, not a breaking SDK change.
+- **Schemas are enforced.** The platform validates `input` against the registered input schema before calling `execute`, and validates the return value against the output schema before publishing. Throwing an exception prevents any event from being published.
+- **`null` skips the event.** Returning `null` records a `SKIPPED` invocation and does not notify chained subscribers. Use this for filter-style agents (e.g. `conditional-forward`).
 - **Parameters, not runtime state.** `context.getParameters()` returns the JSON block declared at registration time — treat it as configuration, not per-invocation input.
 - **Log through the context.** Use `context.getLogger()` rather than creating your own SLF4J logger. Entries land in the platform log stream tagged with the agent's identity.
 
-## Package and deploy
+## Adding a new built-in type
 
-Build your agent to a JAR (any standard Maven / Gradle setup works — no plugin required). Drop the resulting JAR into the platform's configured agents directory (`./agents/` by default; mounted into the container via Docker Compose). Register the agent with the platform by `POST`ing its config to `/api/agents`, referencing the JAR filename and the fully-qualified class name.
+1. Create a class implementing `Agent` under `backend/src/main/java/com/norwegiancorgi/panoptes/agents/builtin/`.
+2. Add an inner static `@Component` class implementing `AgentTypeProvider` that returns an `AgentTypeDefinition` (id, display name, description, class reference, default input/output schemas, default parameters).
+3. Write unit tests alongside it under `backend/src/test/java/...`.
+4. Rebuild and redeploy the backend. The new type shows up in `GET /api/agent-types` and the "New agent" dropdown automatically.
 
-### Publishing the bundled example agents
-
-The reference agents under `sdk/examples/` (`hello`, `http-get`) can be built and copied into `./agents/` in one shot:
-
-```bash
-sdk/publish-agents.sh              # build every example, then copy
-sdk/publish-agents.sh --no-build   # just copy what's already in target/
-```
-
-Each JAR is named after its module directory (e.g. `sdk/examples/hello/target/*.jar` → `agents/hello.jar`) so `AgentConfig.jarFile` values stay stable across version bumps.
-
-See the top-level [`README.md`](../README.md) for platform setup and [`PROJECT_BRIEF.md`](../PROJECT_BRIEF.md) for the design decisions behind these choices.
+See any of the existing types in `agents/builtin/` for a working reference.

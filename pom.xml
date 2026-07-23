@@ -13,8 +13,6 @@
 
     <modules>
         <module>sdk</module>
-        <module>sdk/examples/hello</module>
-        <module>sdk/examples/http-get</module>
         <module>backend</module>
     </modules>
 </project>
